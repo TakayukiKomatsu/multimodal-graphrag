@@ -19,7 +19,11 @@ from graphrag_core.interface.api.schemas import (
     PipelineResponse,
     EvaluateResponse,
 )
-from graphrag_core.interface.api.dependencies import get_container, Container
+from graphrag_core.interface.api.dependencies import (
+    get_container,
+    Container,
+    build_container_with_mode,
+)
 
 router = APIRouter(prefix="/pipeline", tags=["pipeline"])
 
@@ -32,7 +36,17 @@ async def run_pipeline(
     """Run the full GraphRAG pipeline."""
     errors: list[str] = []
 
-    # Clear previous state
+    # Build a fresh container with mode/overrides per request
+    container = build_container_with_mode(
+        mode=request.mode,
+        remove_boilerplate=request.remove_boilerplate,
+        drop_short_blocks=request.drop_short_blocks,
+        entity_types=request.entity_types,
+        allow_digits=request.allow_digits,
+        allow_lower_single=request.allow_lower_single,
+        edge_similarity_threshold=request.edge_similarity_threshold,
+        embedder_model=request.embedder_model,
+    )
     container.state.clear()
 
     # Step 1: Ingest

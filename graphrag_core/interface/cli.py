@@ -45,6 +45,7 @@ def cli(verbose: bool) -> None:
 @click.option("--no-asr", is_flag=True, help="Skip ASR for audio")
 def ingest_files(paths: tuple[str, ...], no_ocr: bool, no_asr: bool) -> None:
     """Ingest documents from file paths."""
+
     async def _run():
         container = get_container()
         command = IngestFilesCommand(
@@ -70,7 +71,9 @@ def ingest_files(paths: tuple[str, ...], no_ocr: bool, no_asr: bool) -> None:
 @click.option("--crawl", is_flag=True, help="Enable web crawling")
 @click.option("--max-depth", default=2, help="Maximum crawl depth")
 @click.option("--max-pages", default=50, help="Maximum pages to crawl")
-@click.option("--same-domain-only/--no-same-domain-only", default=True, help="Only crawl same domain")
+@click.option(
+    "--same-domain-only/--no-same-domain-only", default=True, help="Only crawl same domain"
+)
 @click.option("--respect-robots/--ignore-robots", default=True, help="Respect robots.txt")
 @click.option("--include-pattern", help="URL include regex pattern")
 @click.option("--exclude-pattern", help="URL exclude regex pattern")
@@ -87,6 +90,7 @@ def ingest_urls(
     exclude_pattern: Optional[str],
 ) -> None:
     """Ingest documents from URLs."""
+
     async def _run():
         container = get_container()
         command = IngestUrlsCommand(
@@ -118,16 +122,50 @@ def ingest_urls(
 @click.option("--embedder-model", default="all-MiniLM-L6-v2", help="Embedder model")
 @click.option("--topic-method", default="cluster", help="Topic identification method")
 @click.option("--num-topics", type=int, help="Number of topics")
+@click.option("--mode", type=click.Choice(["strict", "balanced", "permissive"]), help="Mode preset")
+@click.option(
+    "--remove-boilerplate/--keep-boilerplate", default=None, help="Override boilerplate removal"
+)
+@click.option(
+    "--drop-short-blocks/--keep-short-blocks", default=None, help="Drop short nav-like blocks"
+)
+@click.option("--entity-type", multiple=True, help="Allowed entity labels")
+@click.option("--allow-digits/--no-allow-digits", default=None, help="Allow digits in entities")
+@click.option(
+    "--allow-lower-single/--no-allow-lower-single",
+    default=None,
+    help="Allow lowercase single-token entities",
+)
+@click.option("--edge-sim-threshold", type=float, help="Edge similarity threshold")
 def process(
     chunk_size: int,
     chunk_overlap: float,
     embedder_model: str,
     topic_method: str,
     num_topics: Optional[int],
+    mode: Optional[str],
+    remove_boilerplate: Optional[bool],
+    drop_short_blocks: Optional[bool],
+    entity_type: tuple[str, ...],
+    allow_digits: Optional[bool],
+    allow_lower_single: Optional[bool],
+    edge_sim_threshold: Optional[float],
 ) -> None:
     """Process ingested documents."""
+
     async def _run():
-        container = get_container()
+        from graphrag_core.interface.api.dependencies.container import build_container_with_mode
+
+        container = build_container_with_mode(
+            mode=mode,
+            remove_boilerplate=remove_boilerplate,
+            drop_short_blocks=drop_short_blocks,
+            entity_types=list(entity_type) if entity_type else None,
+            allow_digits=allow_digits,
+            allow_lower_single=allow_lower_single,
+            edge_similarity_threshold=edge_sim_threshold,
+            embedder_model=embedder_model,
+        )
 
         if not container.state.documents:
             click.echo("No documents to process. Ingest documents first.", err=True)
@@ -160,14 +198,47 @@ def process(
 @click.option("--entity-extractor", default="local", help="Entity extractor type")
 @click.option("--build-edges/--no-build-edges", default=True, help="Build semantic edges")
 @click.option("--topk-similarity", default=3, help="Top-k similar entities for edges")
+@click.option("--mode", type=click.Choice(["strict", "balanced", "permissive"]), help="Mode preset")
+@click.option(
+    "--remove-boilerplate/--keep-boilerplate", default=None, help="Override boilerplate removal"
+)
+@click.option(
+    "--drop-short-blocks/--keep-short-blocks", default=None, help="Drop short nav-like blocks"
+)
+@click.option("--entity-type", multiple=True, help="Allowed entity labels")
+@click.option("--allow-digits/--no-allow-digits", default=None, help="Allow digits in entities")
+@click.option(
+    "--allow-lower-single/--no-allow-lower-single",
+    default=None,
+    help="Allow lowercase single-token entities",
+)
+@click.option("--edge-sim-threshold", type=float, help="Edge similarity threshold")
 def enrich(
     entity_extractor: str,
     build_edges: bool,
     topk_similarity: int,
+    mode: Optional[str],
+    remove_boilerplate: Optional[bool],
+    drop_short_blocks: Optional[bool],
+    entity_type: tuple[str, ...],
+    allow_digits: Optional[bool],
+    allow_lower_single: Optional[bool],
+    edge_sim_threshold: Optional[float],
 ) -> None:
     """Enrich data with entities and edges."""
+
     async def _run():
-        container = get_container()
+        from graphrag_core.interface.api.dependencies.container import build_container_with_mode
+
+        container = build_container_with_mode(
+            mode=mode,
+            remove_boilerplate=remove_boilerplate,
+            drop_short_blocks=drop_short_blocks,
+            entity_types=list(entity_type) if entity_type else None,
+            allow_digits=allow_digits,
+            allow_lower_single=allow_lower_single,
+            edge_similarity_threshold=edge_sim_threshold,
+        )
 
         if not container.state.chunks:
             click.echo("No chunks to enrich. Process documents first.", err=True)
@@ -199,6 +270,7 @@ def enrich(
 @click.option("--format", "export_format", default="jsonl", help="Export format (jsonl or parquet)")
 def export(output_dir: str, export_format: str) -> None:
     """Export graph data to files."""
+
     async def _run():
         container = get_container()
 
@@ -231,6 +303,7 @@ def export(output_dir: str, export_format: str) -> None:
 @click.option("--output-dir", type=click.Path(), help="Output directory for report")
 def evaluate(output_dir: Optional[str]) -> None:
     """Evaluate pipeline output quality."""
+
     async def _run():
         container = get_container()
 
@@ -279,6 +352,21 @@ def evaluate(output_dir: Optional[str]) -> None:
 @click.option("--build-edges/--no-build-edges", default=True, help="Build semantic edges")
 @click.option("--output-dir", "-o", required=True, type=click.Path(), help="Output directory")
 @click.option("--format", "export_format", default="jsonl", help="Export format")
+@click.option("--mode", type=click.Choice(["strict", "balanced", "permissive"]), help="Mode preset")
+@click.option(
+    "--remove-boilerplate/--keep-boilerplate", default=None, help="Override boilerplate removal"
+)
+@click.option(
+    "--drop-short-blocks/--keep-short-blocks", default=None, help="Drop short nav-like blocks"
+)
+@click.option("--entity-type", multiple=True, help="Allowed entity labels")
+@click.option("--allow-digits/--no-allow-digits", default=None, help="Allow digits in entities")
+@click.option(
+    "--allow-lower-single/--no-allow-lower-single",
+    default=None,
+    help="Allow lowercase single-token entities",
+)
+@click.option("--edge-sim-threshold", type=float, help="Edge similarity threshold")
 def run(
     paths: tuple[str, ...],
     urls: tuple[str, ...],
@@ -294,10 +382,29 @@ def run(
     build_edges: bool,
     output_dir: str,
     export_format: str,
+    mode: Optional[str],
+    remove_boilerplate: Optional[bool],
+    drop_short_blocks: Optional[bool],
+    entity_type: tuple[str, ...],
+    allow_digits: Optional[bool],
+    allow_lower_single: Optional[bool],
+    edge_sim_threshold: Optional[float],
 ) -> None:
     """Run the full GraphRAG pipeline."""
+
     async def _run():
-        container = get_container()
+        from graphrag_core.interface.api.dependencies.container import build_container_with_mode
+
+        container = build_container_with_mode(
+            mode=mode,
+            remove_boilerplate=remove_boilerplate,
+            drop_short_blocks=drop_short_blocks,
+            entity_types=list(entity_type) if entity_type else None,
+            allow_digits=allow_digits,
+            allow_lower_single=allow_lower_single,
+            edge_similarity_threshold=edge_sim_threshold,
+            embedder_model=embedder_model,
+        )
         container.state.clear()
         errors: List[str] = []
 
@@ -389,7 +496,7 @@ def run(
         )
         result = await container.evaluate_service.evaluate(cmd)
 
-        click.echo(f"\n{'='*50}")
+        click.echo(f"\n{'=' * 50}")
         click.echo(f"Pipeline complete!")
         click.echo(f"  Documents: {len(container.state.documents)}")
         click.echo(f"  Chunks: {len(container.state.chunks)}")

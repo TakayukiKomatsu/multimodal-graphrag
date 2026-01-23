@@ -39,6 +39,21 @@ class ProcessRequest(BaseModel):
     embedder_model: str = Field(default="all-MiniLM-L6-v2", description="Embedder model")
     topic_method: str = Field(default="cluster", description="Topic identification method")
     num_topics: Optional[int] = Field(default=None, description="Number of topics")
+    mode: Optional[str] = Field(default=None, description="Preset mode: strict|balanced|permissive")
+    remove_boilerplate: Optional[bool] = Field(
+        default=None, description="Override boilerplate removal"
+    )
+    drop_short_blocks: Optional[bool] = Field(
+        default=None, description="Drop short nav-like blocks"
+    )
+    entity_types: Optional[List[str]] = Field(default=None, description="Allowed entity labels")
+    allow_digits: Optional[bool] = Field(default=None, description="Allow digits in entities")
+    allow_lower_single: Optional[bool] = Field(
+        default=None, description="Allow lowercase single-token entities"
+    )
+    edge_similarity_threshold: Optional[float] = Field(
+        default=None, description="Edge similarity threshold"
+    )
 
 
 class EnrichRequest(BaseModel):
@@ -78,6 +93,21 @@ class PipelineRequest(BaseModel):
     chunk_overlap: float = Field(default=0.1, description="Chunk overlap fraction")
     embedder_model: str = Field(default="all-MiniLM-L6-v2", description="Embedder model")
     num_topics: Optional[int] = Field(default=None, description="Number of topics")
+    mode: Optional[str] = Field(default=None, description="Preset mode: strict|balanced|permissive")
+    remove_boilerplate: Optional[bool] = Field(
+        default=None, description="Override boilerplate removal"
+    )
+    drop_short_blocks: Optional[bool] = Field(
+        default=None, description="Drop short nav-like blocks"
+    )
+    entity_types: Optional[List[str]] = Field(default=None, description="Allowed entity labels")
+    allow_digits: Optional[bool] = Field(default=None, description="Allow digits in entities")
+    allow_lower_single: Optional[bool] = Field(
+        default=None, description="Allow lowercase single-token entities"
+    )
+    edge_similarity_threshold: Optional[float] = Field(
+        default=None, description="Edge similarity threshold"
+    )
 
     # Enrich options
     extract_entities: bool = Field(default=True, description="Extract entities")

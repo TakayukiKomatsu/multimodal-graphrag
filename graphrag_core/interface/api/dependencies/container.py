@@ -35,6 +35,10 @@ from graphrag_core.infrastructure import (
     InMemoryTopicRepository,
     InMemoryEdgeRepository,
 )
+from graphrag_core.infrastructure.config.pipeline_settings import (
+    PipelineSettings,
+    get_mode_settings,
+)
 from graphrag_core.domain.entities import Document, Chunk, Topic, Entity, GraphEdge
 
 if TYPE_CHECKING:
@@ -81,6 +85,7 @@ class Container:
         cache_path: str | None = None,
         embedder_model: str = "all-MiniLM-L6-v2",
         use_cache: bool = False,
+        mode_settings: PipelineSettings | None = None,
     ) -> None:
         """Initialize container with configuration.
 
@@ -92,6 +97,7 @@ class Container:
         self._cache_path = cache_path or ".graphrag_cache.db"
         self._embedder_model = embedder_model
         self._use_cache = use_cache
+        self._settings = mode_settings or get_mode_settings()
 
         # Lazy-initialized services
         self._cache: SqliteCache | NullCache | None = None
@@ -145,7 +151,11 @@ class Container:
         """Get process service instance."""
         if self._process_service is None:
             self._process_service = ProcessService(
-                text_cleaner=TextCleaner(),
+                text_cleaner=TextCleaner(
+                    remove_boilerplate=self._settings.cleaner.remove_boilerplate,
+                    boilerplate_patterns=self._settings.cleaner.boilerplate_patterns,
+                    drop_short_blocks=self._settings.cleaner.drop_short_blocks,
+                ),
                 chunker=SlidingWindowChunker(),
                 embedder=SentenceTransformerEmbedder(
                     model_name=self._embedder_model,
@@ -161,8 +171,18 @@ class Container:
         """Get enrich service instance."""
         if self._enrich_service is None:
             self._enrich_service = EnrichService(
-                entity_extractor=SpacyEntityExtractor(),
-                edge_builder=SemanticEdgeBuilder(),
+                entity_extractor=SpacyEntityExtractor(
+                    entity_types=self._settings.entities.allowed_types,
+                    stopwords=self._settings.entities.stopwords,
+                    max_tokens=self._settings.entities.max_tokens,
+                    max_length=self._settings.entities.max_length,
+                    min_length=self._settings.entities.min_length,
+                    allow_digits=self._settings.entities.allow_digits,
+                    allow_lower_single=self._settings.entities.allow_lower_single,
+                ),
+                edge_builder=SemanticEdgeBuilder(
+                    similarity_threshold=self._settings.edges.similarity_threshold,
+                ),
             )
         return self._enrich_service
 
@@ -193,6 +213,36 @@ def get_container() -> Container:
     if _container is None:
         _container = Container()
     return _container
+
+
+def build_container_with_mode(
+    mode: str | None = None,
+    remove_boilerplate: bool | None = None,
+    drop_short_blocks: bool | None = None,
+    entity_types: list[str] | None = None,
+    allow_digits: bool | None = None,
+    allow_lower_single: bool | None = None,
+    edge_similarity_threshold: float | None = None,
+    *,
+    cache_path: str | None = None,
+    embedder_model: str = "all-MiniLM-L6-v2",
+    use_cache: bool = False,
+) -> Container:
+    settings = get_mode_settings(
+        mode=mode,
+        remove_boilerplate=remove_boilerplate,
+        drop_short_blocks=drop_short_blocks,
+        entity_types=entity_types,
+        allow_digits=allow_digits,
+        allow_lower_single=allow_lower_single,
+        edge_similarity_threshold=edge_similarity_threshold,
+    )
+    return Container(
+        cache_path=cache_path,
+        embedder_model=embedder_model,
+        use_cache=use_cache,
+        mode_settings=settings,
+    )
 
 
 def reset_container() -> None:
