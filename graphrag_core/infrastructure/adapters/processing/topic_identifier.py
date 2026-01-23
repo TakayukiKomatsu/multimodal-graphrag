@@ -19,6 +19,7 @@ def _get_numpy():
     """Lazy load numpy."""
     try:
         import numpy as np
+
         return np
     except ImportError:
         raise RuntimeError("numpy is required for topic identification")
@@ -62,6 +63,8 @@ class ClusterTopicIdentifier(TopicIdentifierPort):
         # Determine number of clusters
         if num_topics is None:
             num_topics = max(2, min(len(chunks) // 10, 20))
+
+        num_topics = max(1, min(num_topics, len(X)))
 
         # Perform clustering
         labels = self._cluster(X, num_topics)
@@ -110,6 +113,9 @@ class ClusterTopicIdentifier(TopicIdentifierPort):
 
     def _cluster(self, X: Any, n_clusters: int) -> list[int]:
         """Perform clustering on embeddings."""
+        if n_clusters <= 1 or len(X) <= 1:
+            return [0] * len(X)
+
         if self._method == "kmeans":
             return self._kmeans(X, n_clusters)
         elif self._method == "hdbscan":
@@ -123,6 +129,7 @@ class ClusterTopicIdentifier(TopicIdentifierPort):
         """K-means clustering."""
         try:
             from sklearn.cluster import KMeans
+
             model = KMeans(n_clusters=n_clusters, random_state=42, n_init=10)
             return model.fit_predict(X).tolist()
         except ImportError:
@@ -133,6 +140,7 @@ class ClusterTopicIdentifier(TopicIdentifierPort):
         """HDBSCAN clustering."""
         try:
             import hdbscan
+
             model = hdbscan.HDBSCAN(min_cluster_size=self._min_cluster_size)
             return model.fit_predict(X).tolist()
         except ImportError:
@@ -143,6 +151,7 @@ class ClusterTopicIdentifier(TopicIdentifierPort):
         """Agglomerative clustering."""
         try:
             from sklearn.cluster import AgglomerativeClustering
+
             model = AgglomerativeClustering(n_clusters=n_clusters)
             return model.fit_predict(X).tolist()
         except ImportError:
@@ -158,14 +167,38 @@ class ClusterTopicIdentifier(TopicIdentifierPort):
 
         # Filter common stop words (simplified list)
         stop_words = {
-            "the", "and", "for", "are", "but", "not", "you", "all", "can",
-            "her", "was", "one", "our", "out", "has", "have", "been", "this",
-            "that", "with", "from", "they", "will", "would", "there", "their",
+            "the",
+            "and",
+            "for",
+            "are",
+            "but",
+            "not",
+            "you",
+            "all",
+            "can",
+            "her",
+            "was",
+            "one",
+            "our",
+            "out",
+            "has",
+            "have",
+            "been",
+            "this",
+            "that",
+            "with",
+            "from",
+            "they",
+            "will",
+            "would",
+            "there",
+            "their",
         }
         words = [w for w in words if w not in stop_words]
 
         # Count frequencies
         from collections import Counter
+
         counts = Counter(words)
 
         return [word for word, _ in counts.most_common(max_keywords)]

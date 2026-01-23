@@ -20,6 +20,7 @@ def _get_numpy():
     """Lazy load numpy."""
     try:
         import numpy as np
+
         return np
     except ImportError:
         raise RuntimeError("numpy is required for edge building")
@@ -30,7 +31,7 @@ class SemanticEdgeBuilder(EdgeBuilderPort):
 
     def __init__(
         self,
-        similarity_threshold: float = 0.5,
+        similarity_threshold: float = 0.75,
     ) -> None:
         """Initialize edge builder.
 
@@ -60,14 +61,18 @@ class SemanticEdgeBuilder(EdgeBuilderPort):
 
         # Calculate entity embeddings (average of chunk embeddings)
         entity_embeddings: dict[str, Any] = {}
+        entity_chunk_sets: dict[str, set[str]] = {}
         for entity in entities:
-            embs = [
-                chunk_embeddings[cid]
-                for cid in entity.chunk_ids
-                if cid in chunk_embeddings
-            ]
+            unique_chunk_ids = {
+                str(cid) for cid in entity.chunk_ids if str(cid) in chunk_embeddings
+            }
+            if not unique_chunk_ids:
+                continue
+
+            embs = [chunk_embeddings[cid] for cid in unique_chunk_ids]
             if embs:
                 entity_embeddings[str(entity.id)] = np.mean(embs, axis=0)
+                entity_chunk_sets[str(entity.id)] = unique_chunk_ids
 
         if len(entity_embeddings) < 2:
             logger.warning("Not enough entity embeddings to build edges")
@@ -79,8 +84,10 @@ class SemanticEdgeBuilder(EdgeBuilderPort):
 
         # Compute cosine similarity matrix
         norms = np.linalg.norm(embeddings_matrix, axis=1, keepdims=True)
-        normalized = embeddings_matrix / (norms + 1e-10)
-        similarity_matrix = normalized @ normalized.T
+        normalized = embeddings_matrix / np.clip(norms, 1e-10, None)
+        similarity_matrix = np.nan_to_num(
+            normalized @ normalized.T, nan=0.0, posinf=0.0, neginf=0.0
+        )
 
         # Build edges for top-k similar entities
         for i, eid1 in enumerate(entity_ids):
@@ -101,20 +108,25 @@ class SemanticEdgeBuilder(EdgeBuilderPort):
 
                 eid2 = entity_ids[j]
 
+                # Skip if entities are backed by identical chunk sets (identical context)
+                if entity_chunk_sets.get(eid1) == entity_chunk_sets.get(eid2):
+                    continue
+
                 # Check if edge already exists (in reverse)
                 existing = any(
-                    (str(e.source_id) == eid2 and str(e.target_id) == eid1)
-                    for e in edges
+                    (str(e.source_id) == eid2 and str(e.target_id) == eid1) for e in edges
                 )
                 if existing:
                     continue
 
-                edges.append(GraphEdge(
-                    source_id=eid1,
-                    target_id=eid2,
-                    edge_type=EdgeType.SIMILAR_TO,
-                    weight=float(sim),
-                ))
+                edges.append(
+                    GraphEdge(
+                        source_id=eid1,
+                        target_id=eid2,
+                        edge_type=EdgeType.SIMILAR_TO,
+                        weight=float(sim),
+                    )
+                )
                 count += 1
 
         # Also add co-occurrence edges (entities in same chunk)
@@ -135,10 +147,10 @@ class SemanticEdgeBuilder(EdgeBuilderPort):
         # Build chunk -> entities mapping
         chunk_to_entities: dict[str, list[str]] = {}
         for entity in entities:
-            for cid in entity.chunk_ids:
-                if cid not in chunk_to_entities:
-                    chunk_to_entities[cid] = []
-                chunk_to_entities[cid].append(str(entity.id))
+            for cid_str in (str(c) for c in entity.chunk_ids):
+                if cid_str not in chunk_to_entities:
+                    chunk_to_entities[cid_str] = []
+                chunk_to_entities[cid_str].append(str(entity.id))
 
         # Create edges for co-occurring entities
         seen_pairs: set[tuple[str, str]] = set()
@@ -147,17 +159,19 @@ class SemanticEdgeBuilder(EdgeBuilderPort):
                 continue
 
             for i, eid1 in enumerate(entity_ids):
-                for eid2 in entity_ids[i + 1:]:
-                    pair = tuple(sorted([eid1, eid2]))
+                for eid2 in entity_ids[i + 1 :]:
+                    pair: tuple[str, str] = (eid1, eid2) if eid1 <= eid2 else (eid2, eid1)
                     if pair in seen_pairs:
                         continue
                     seen_pairs.add(pair)
 
-                    edges.append(GraphEdge(
-                        source_id=eid1,
-                        target_id=eid2,
-                        edge_type=EdgeType.CO_OCCURS,
-                        weight=1.0,
-                    ))
+                    edges.append(
+                        GraphEdge(
+                            source_id=eid1,
+                            target_id=eid2,
+                            edge_type=EdgeType.CO_OCCURS,
+                            weight=1.0,
+                        )
+                    )
 
         return edges
