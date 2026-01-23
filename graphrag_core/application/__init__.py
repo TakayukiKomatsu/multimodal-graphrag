@@ -8,6 +8,7 @@ from .use_cases import (
     EnrichService,
     ExportService,
     EvaluateService,
+    QAService,
 )
 
 __all__ = [
@@ -16,4 +17,5 @@ __all__ = [
     "EnrichService",
     "ExportService",
     "EvaluateService",
+    "QAService",
 ]

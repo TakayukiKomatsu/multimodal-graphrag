@@ -116,3 +116,11 @@ class PipelineRequest(BaseModel):
     # Export options
     output_dir: str = Field(..., description="Output directory path")
     export_format: str = Field(default="jsonl", description="Export format")
+
+
+class QARequest(BaseModel):
+    """Request for question answering."""
+
+    query: str = Field(..., description="Question to answer")
+    top_k: int = Field(default=5, description="Number of results to return")
+    use_reranker: bool = Field(default=True, description="Use cross-encoder reranker")

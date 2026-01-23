@@ -9,6 +9,7 @@ from .export import router as export_router
 from .evaluate import router as evaluate_router
 from .pipeline import router as pipeline_router
 from .health import router as health_router
+from .qa import router as qa_router
 
 __all__ = [
     "ingest_router",
@@ -18,4 +19,5 @@ __all__ = [
     "evaluate_router",
     "pipeline_router",
     "health_router",
+    "qa_router",
 ]

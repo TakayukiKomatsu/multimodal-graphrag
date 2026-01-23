@@ -25,6 +25,7 @@ from .processing_ports import (
     EmbedderPort,
     TopicIdentifierPort,
     EntityExtractorPort,
+    RerankerPort,
 )
 from .export_port import (
     GraphExporterPort,
@@ -54,6 +55,7 @@ __all__ = [
     "EmbedderPort",
     "TopicIdentifierPort",
     "EntityExtractorPort",
+    "RerankerPort",
     # Export
     "GraphExporterPort",
     "EdgeBuilderPort",

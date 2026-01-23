@@ -367,6 +367,12 @@ def evaluate(output_dir: Optional[str]) -> None:
     help="Allow lowercase single-token entities",
 )
 @click.option("--edge-sim-threshold", type=float, help="Edge similarity threshold")
+@click.option(
+    "--extractor",
+    type=click.Choice(["auto", "trafilatura", "readability", "beautifulsoup"]),
+    default="auto",
+    help="Web content extractor strategy",
+)
 def run(
     paths: tuple[str, ...],
     urls: tuple[str, ...],
@@ -389,6 +395,7 @@ def run(
     allow_digits: Optional[bool],
     allow_lower_single: Optional[bool],
     edge_sim_threshold: Optional[float],
+    extractor: str,
 ) -> None:
     """Run the full GraphRAG pipeline."""
 
@@ -403,6 +410,7 @@ def run(
             allow_digits=allow_digits,
             allow_lower_single=allow_lower_single,
             edge_similarity_threshold=edge_sim_threshold,
+            extractor=extractor,
             embedder_model=embedder_model,
         )
         container.state.clear()

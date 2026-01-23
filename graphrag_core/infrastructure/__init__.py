@@ -16,6 +16,10 @@ from .adapters import (
     SentenceTransformerEmbedder,
     ClusterTopicIdentifier,
     SpacyEntityExtractor,
+    CrossEncoderReranker,
+    NoOpReranker,
+    ContentQualityScorer,
+    ShingleDeduplicator,
     # Export
     JsonlGraphExporter,
     SemanticEdgeBuilder,
@@ -44,6 +48,10 @@ __all__ = [
     "SentenceTransformerEmbedder",
     "ClusterTopicIdentifier",
     "SpacyEntityExtractor",
+    "CrossEncoderReranker",
+    "NoOpReranker",
+    "ContentQualityScorer",
+    "ShingleDeduplicator",
     # Export
     "JsonlGraphExporter",
     "SemanticEdgeBuilder",

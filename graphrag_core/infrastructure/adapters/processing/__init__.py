@@ -7,6 +7,9 @@ from .chunker import SlidingWindowChunker
 from .embedder import SentenceTransformerEmbedder
 from .topic_identifier import ClusterTopicIdentifier
 from .entity_extractor import SpacyEntityExtractor
+from .reranker import CrossEncoderReranker, NoOpReranker
+from .quality_scorer import ContentQualityScorer, QualityScore
+from .deduplicator import ShingleDeduplicator, DedupResult
 
 __all__ = [
     "TextCleaner",
@@ -14,4 +17,10 @@ __all__ = [
     "SentenceTransformerEmbedder",
     "ClusterTopicIdentifier",
     "SpacyEntityExtractor",
+    "CrossEncoderReranker",
+    "NoOpReranker",
+    "ContentQualityScorer",
+    "QualityScore",
+    "ShingleDeduplicator",
+    "DedupResult",
 ]

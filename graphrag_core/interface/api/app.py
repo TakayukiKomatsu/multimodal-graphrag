@@ -13,6 +13,7 @@ from graphrag_core.interface.api.routes import (
     evaluate_router,
     pipeline_router,
     health_router,
+    qa_router,
 )
 
 
@@ -43,6 +44,7 @@ def create_app() -> FastAPI:
     app.include_router(export_router)
     app.include_router(evaluate_router)
     app.include_router(pipeline_router)
+    app.include_router(qa_router)
 
     return app
 

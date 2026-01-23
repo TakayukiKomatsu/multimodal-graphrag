@@ -136,3 +136,11 @@ class StatsResponse(BaseModel):
     topic_count: int
     entity_count: int
     edge_count: int
+
+
+class QAResponse(BaseModel):
+    """Response for question answering."""
+
+    query: str
+    results: List[Dict[str, Any]]
+    total_candidates: int

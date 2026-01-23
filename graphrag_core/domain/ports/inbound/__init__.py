@@ -5,6 +5,7 @@ from .process_use_case import ProcessUseCase, ProcessCommand, ProcessResult
 from .enrich_use_case import EnrichUseCase, EnrichCommand, EnrichResult
 from .export_use_case import ExportUseCase, ExportCommand, ExportResult
 from .evaluate_use_case import EvaluateUseCase, EvaluateCommand, EvaluateResult
+from .qa_use_case import QAUseCase, QACommand, QAResult
 
 __all__ = [
     # Ingest
@@ -28,4 +29,8 @@ __all__ = [
     "EvaluateUseCase",
     "EvaluateCommand",
     "EvaluateResult",
+    # QA
+    "QAUseCase",
+    "QACommand",
+    "QAResult",
 ]

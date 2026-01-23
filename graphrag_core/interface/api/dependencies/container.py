@@ -12,6 +12,7 @@ from graphrag_core.application import (
     EnrichService,
     ExportService,
     EvaluateService,
+    QAService,
 )
 from graphrag_core.infrastructure import (
     TextIngestor,
@@ -34,7 +35,10 @@ from graphrag_core.infrastructure import (
     InMemoryEntityRepository,
     InMemoryTopicRepository,
     InMemoryEdgeRepository,
+    CrossEncoderReranker,
+    NoOpReranker,
 )
+from graphrag_core.infrastructure.adapters.ingestors import ExtractorType
 from graphrag_core.infrastructure.config.pipeline_settings import (
     PipelineSettings,
     get_mode_settings,
@@ -86,6 +90,7 @@ class Container:
         embedder_model: str = "all-MiniLM-L6-v2",
         use_cache: bool = False,
         mode_settings: PipelineSettings | None = None,
+        extractor: ExtractorType = ExtractorType.AUTO,
     ) -> None:
         """Initialize container with configuration.
 
@@ -93,11 +98,13 @@ class Container:
             cache_path: Path to SQLite cache database (only used if use_cache=True).
             embedder_model: Sentence transformer model name.
             use_cache: Whether to use SQLite cache (default: False, uses NullCache).
+            extractor: Web content extraction strategy.
         """
         self._cache_path = cache_path or ".graphrag_cache.db"
         self._embedder_model = embedder_model
         self._use_cache = use_cache
         self._settings = mode_settings or get_mode_settings()
+        self._extractor = extractor
 
         # Lazy-initialized services
         self._cache: SqliteCache | NullCache | None = None
@@ -106,6 +113,8 @@ class Container:
         self._enrich_service: EnrichService | None = None
         self._export_service: ExportService | None = None
         self._evaluate_service: EvaluateService | None = None
+        self._qa_service: QAService | None = None
+        self._reranker: CrossEncoderReranker | NoOpReranker | None = None
 
         # State
         self._state = PipelineState()
@@ -134,7 +143,7 @@ class Container:
                 "pdf": PdfIngestor(cache=self.cache),
                 "image": ImageIngestor(cache=self.cache),
                 "audio": AudioIngestor(cache=self.cache),
-                "web": WebIngestor(cache=self.cache),
+                "web": WebIngestor(cache=self.cache, extractor=self._extractor),
             }
             web_ingestor = ingestors["web"]
             crawler = WebCrawler(web_ingestor=web_ingestor, cache=self.cache)
@@ -202,6 +211,26 @@ class Container:
             self._evaluate_service = EvaluateService()
         return self._evaluate_service
 
+    @property
+    def reranker(self) -> CrossEncoderReranker | NoOpReranker:
+        """Get reranker instance."""
+        if self._reranker is None:
+            try:
+                self._reranker = CrossEncoderReranker()
+            except Exception:
+                self._reranker = NoOpReranker()
+        return self._reranker
+
+    @property
+    def qa_service(self) -> QAService:
+        """Get QA service instance."""
+        if self._qa_service is None:
+            self._qa_service = QAService(
+                embedder=self.process_service._embedder,
+                reranker=self.reranker,
+            )
+        return self._qa_service
+
 
 # Global container instance
 _container: Container | None = None
@@ -223,6 +252,7 @@ def build_container_with_mode(
     allow_digits: bool | None = None,
     allow_lower_single: bool | None = None,
     edge_similarity_threshold: float | None = None,
+    extractor: ExtractorType | str | None = None,
     *,
     cache_path: str | None = None,
     embedder_model: str = "all-MiniLM-L6-v2",
@@ -237,11 +267,18 @@ def build_container_with_mode(
         allow_lower_single=allow_lower_single,
         edge_similarity_threshold=edge_similarity_threshold,
     )
+    resolved_extractor = ExtractorType.AUTO
+    if extractor is not None:
+        if isinstance(extractor, ExtractorType):
+            resolved_extractor = extractor
+        else:
+            resolved_extractor = ExtractorType(extractor)
     return Container(
         cache_path=cache_path,
         embedder_model=embedder_model,
         use_cache=use_cache,
         mode_settings=settings,
+        extractor=resolved_extractor,
     )
 
 

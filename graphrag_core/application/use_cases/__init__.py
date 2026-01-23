@@ -7,6 +7,7 @@ from .process_service import ProcessService
 from .enrich_service import EnrichService
 from .export_service import ExportService
 from .evaluate_service import EvaluateService
+from .qa_service import QAService
 
 __all__ = [
     "IngestService",
@@ -14,4 +15,5 @@ __all__ = [
     "EnrichService",
     "ExportService",
     "EvaluateService",
+    "QAService",
 ]

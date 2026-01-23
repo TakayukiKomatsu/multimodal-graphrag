@@ -192,28 +192,48 @@ class SpacyEntityExtractor(EntityExtractorPort):
         chunks: list[Chunk],
     ) -> list[tuple[str, str, list[str]]]:
         """Extract entities from chunks with source tracking."""
-        # Map normalized entity -> (canonical name, type, chunk_ids)
-        entity_map: dict[str, tuple[str, str, set[str]]] = defaultdict(lambda: ("", "", set()))
+        canonical_map: dict[str, tuple[str, str, set[str], int]] = {}
 
         for chunk in chunks:
             entities = await self.extract(chunk.text)
 
             for name, entity_type, _, _ in entities:
-                # Normalize entity name
                 name_normalized = self._normalize_name(name)
                 if not name_normalized or not self._is_span_valid(name_normalized):
                     continue
 
-                existing_name, existing_type, chunk_ids = entity_map[name_normalized]
-                # Keep most specific type if different
-                if not existing_type:
-                    entity_map[name_normalized] = (name.strip(), entity_type, chunk_ids)
-                chunk_ids.add(str(chunk.id))
+                canonical_key = self._canonicalize(name_normalized)
+                if not canonical_key:
+                    continue
 
-        # Convert to result format
+                if canonical_key in canonical_map:
+                    existing_name, existing_type, chunk_ids, count = canonical_map[canonical_key]
+                    chunk_ids.add(str(chunk.id))
+                    if len(name_normalized) > len(existing_name):
+                        canonical_map[canonical_key] = (
+                            name_normalized,
+                            existing_type or entity_type,
+                            chunk_ids,
+                            count + 1,
+                        )
+                    else:
+                        canonical_map[canonical_key] = (
+                            existing_name,
+                            existing_type or entity_type,
+                            chunk_ids,
+                            count + 1,
+                        )
+                else:
+                    canonical_map[canonical_key] = (
+                        name_normalized,
+                        entity_type,
+                        {str(chunk.id)},
+                        1,
+                    )
+
         results = [
             (canonical_name, etype, list(cids))
-            for _, (canonical_name, etype, cids) in entity_map.items()
+            for canonical_name, etype, cids, _ in canonical_map.values()
         ]
 
         logger.debug(f"Extracted {len(results)} unique entities from {len(chunks)} chunks")
@@ -223,3 +243,15 @@ class SpacyEntityExtractor(EntityExtractorPort):
     def _normalize_name(name: str) -> str:
         """Normalize entity name by collapsing whitespace."""
         return " ".join(name.split())
+
+    @staticmethod
+    def _canonicalize(name: str) -> str:
+        """Generate canonical key for fuzzy deduplication (honorifics, initials, possessives)."""
+        cleaned = name.lower().strip()
+        for prefix in ("mr.", "mrs.", "ms.", "dr.", "prof.", "@"):
+            if cleaned.startswith(prefix):
+                cleaned = cleaned[len(prefix) :].strip()
+        if cleaned.endswith("'s"):
+            cleaned = cleaned[:-2]
+        cleaned = re.sub(r"\b([a-z])\.\s*", r"\1 ", cleaned)
+        return " ".join(cleaned.split())

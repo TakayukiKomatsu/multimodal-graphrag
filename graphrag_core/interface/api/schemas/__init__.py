@@ -10,6 +10,7 @@ from .requests import (
     ExportRequest,
     EvaluateRequest,
     PipelineRequest,
+    QARequest,
 )
 from .responses import (
     DocumentResponse,
@@ -25,6 +26,7 @@ from .responses import (
     PipelineResponse,
     HealthResponse,
     StatsResponse,
+    QAResponse,
 )
 
 __all__ = [
@@ -36,6 +38,7 @@ __all__ = [
     "ExportRequest",
     "EvaluateRequest",
     "PipelineRequest",
+    "QARequest",
     # Responses
     "DocumentResponse",
     "ChunkResponse",
@@ -50,4 +53,5 @@ __all__ = [
     "PipelineResponse",
     "HealthResponse",
     "StatsResponse",
+    "QAResponse",
 ]

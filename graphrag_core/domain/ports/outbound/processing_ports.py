@@ -158,3 +158,26 @@ class EntityExtractorPort(ABC):
             List of (entity_text, entity_type, list of chunk_ids) tuples.
         """
         ...
+
+
+class RerankerPort(ABC):
+    """Port for reranking retrieved passages."""
+
+    @abstractmethod
+    async def rerank(
+        self,
+        query: str,
+        passages: list[str],
+        top_k: int = 5,
+    ) -> list[tuple[int, float]]:
+        """Rerank passages for a given query.
+
+        Args:
+            query: Query string.
+            passages: Passages to rerank.
+            top_k: Number of top results to return.
+
+        Returns:
+            List of (original_index, score) sorted descending by score.
+        """
+        ...
