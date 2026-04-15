@@ -42,7 +42,7 @@ ml = [
 # PDF processing
 pdf = [
     "pdfplumber>=0.10.0",
-    "pypdf>=4.0.0",
+    "pypdf>=6.10.1",
 ]
 
 # OCR support
